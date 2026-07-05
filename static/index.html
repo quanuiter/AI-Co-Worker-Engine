@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Co-Worker Engine — CHRO Chat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a2e;
+            --bg-input: #16162a;
+            --border: #2a2a4a;
+            --border-glow: #6c5ce7;
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888aa;
+            --text-muted: #555577;
+            --accent: #6c5ce7;
+            --accent-light: #a29bfe;
+            --accent-glow: rgba(108, 92, 231, 0.3);
+            --user-bg: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            --bot-bg: #1e1e38;
+            --danger: #ff6b6b;
+            --warning: #ffa502;
+            --success: #2ed573;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ── Header ─────────────────────────────────────── */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            opacity: 0.5;
+        }
+
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--user-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            flex-shrink: 0;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .header-info h1 {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        .header-info p {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            background: var(--success);
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .header-right {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+        }
+
+        .header-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .header-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent-light);
+            background: rgba(108, 92, 231, 0.1);
+        }
+
+        /* ── Main Layout ────────────────────────────────── */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ── Chat Area ──────────────────────────────────── */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            scroll-behavior: smooth;
+        }
+
+        .messages-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .messages-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .messages-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        /* ── Messages ───────────────────────────────────── */
+        .message {
+            display: flex;
+            gap: 12px;
+            max-width: 80%;
+            animation: msg-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes msg-in {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .msg-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .message.bot .msg-avatar {
+            background: var(--user-bg);
+            color: white;
+        }
+
+        .message.user .msg-avatar {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .msg-content {
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .message.bot .msg-content {
+            background: var(--bot-bg);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.user .msg-content {
+            background: var(--user-bg);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg-content strong {
+            font-weight: 600;
+        }
+
+        .msg-content p {
+            margin-bottom: 8px;
+        }
+
+        .msg-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .msg-content em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .message.user .msg-content em {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* ── Typing Indicator ───────────────────────────── */
+        .typing-indicator {
+            display: none;
+            gap: 12px;
+            max-width: 80%;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        .typing-dots {
+            background: var(--bot-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            border-bottom-left-radius: 4px;
+            padding: 16px 22px;
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .typing-dots span {
+            width: 7px;
+            height: 7px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: bounce 1.4s ease-in-out infinite;
+        }
+
+        .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-8px); }
+        }
+
+        /* ── Input Area ─────────────────────────────────── */
+        .input-area {
+            padding: 16px 24px 20px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .input-field {
+            flex: 1;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 18px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            max-height: 120px;
+            min-height: 48px;
+            line-height: 1.5;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .input-field::placeholder {
+            color: var(--text-muted);
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .send-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius);
+            border: none;
+            background: var(--user-bg);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .send-btn:active {
+            transform: scale(0.95);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .send-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .input-hint {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        /* ── Sidebar (State Panel) ──────────────────────── */
+        .sidebar {
+            width: 300px;
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border);
+            padding: 20px;
+            overflow-y: auto;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            transition: transform 0.3s;
+        }
+
+        .sidebar.hidden {
+            display: none;
+        }
+
+        .sidebar h3 {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .state-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 14px;
+        }
+
+        .state-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .state-row:not(:last-child) {
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .state-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .state-value {
+            font-size: 13px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .trust-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-input);
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .trust-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                        background 0.5s;
+        }
+
+        .topics-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .topic-tag {
+            background: rgba(108, 92, 231, 0.15);
+            color: var(--accent-light);
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(108, 92, 231, 0.3);
+        }
+
+        .flag-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            padding: 4px 0;
+        }
+
+        .flag-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .flag-dot.green { background: var(--success); }
+        .flag-dot.red { background: var(--danger); }
+        .flag-dot.yellow { background: var(--warning); }
+
+        /* ── Welcome ────────────────────────────────────── */
+        .welcome-msg {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .welcome-msg h2 {
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .welcome-msg p {
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .quick-prompts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .quick-prompt {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .quick-prompt:hover {
+            border-color: var(--accent);
+            color: var(--accent-light);
+            background: rgba(108, 92, 231, 0.08);
+            transform: translateY(-1px);
+        }
+
+        /* ── Responsive ─────────────────────────────────── */
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .message { max-width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <div class="avatar">C</div>
+    <div class="header-info">
+        <h1>CHRO — Gucci Group</h1>
+        <p><span class="status-dot"></span>AI Co-Worker Engine</p>
+    </div>
+    <div class="header-right">
+        <button class="header-btn" onclick="toggleSidebar()">State Panel</button>
+        <button class="header-btn" onclick="resetChat()">New Chat</button>
+    </div>
+</div>
+
+<!-- Main Layout -->
+<div class="main-container">
+    <!-- Chat Area -->
+    <div class="chat-area">
+        <div class="messages-container" id="messages">
+            <!-- Welcome message -->
+            <div class="welcome-msg" id="welcome">
+                <h2>CHRO - Gucci Group</h2>
+                <p>Chief HR Officer sẵn sàng hỗ trợ bạn xây dựng leadership system.<br>
+                Hỏi về Competency Framework, Inter-brand Mobility, hoặc Talent Development.</p>
+                <div class="quick-prompts">
+                    <button class="quick-prompt" onclick="sendQuick(this.textContent)">Giới thiệu về Competency Framework</button>
+                    <button class="quick-prompt" onclick="sendQuick(this.textContent)">Trục Vision ở Senior level?</button>
+                    <button class="quick-prompt" onclick="sendQuick(this.textContent)">Chương trình inter-brand mobility</button>
+                    <button class="quick-prompt" onclick="sendQuick(this.textContent)">Cách đánh giá năng lực?</button>
+                </div>
+            </div>
+
+            <!-- Typing indicator -->
+            <div class="typing-indicator" id="typing">
+                <div class="msg-avatar" style="background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white;">C</div>
+                <div class="typing-dots">
+                    <span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-area">
+            <div class="input-wrapper">
+                <textarea class="input-field" id="input" placeholder="Nhắn tin cho CHRO..." rows="1"
+                    onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </div>
+            <div class="input-hint">Enter để gửi &middot; Shift+Enter để xuống dòng</div>
+        </div>
+    </div>
+
+    <!-- Sidebar: State Panel -->
+    <div class="sidebar" id="sidebar">
+        <h3>Session State</h3>
+
+        <div class="state-card">
+            <div class="state-row">
+                <span class="state-label">Turn</span>
+                <span class="state-value" id="s-turn">0</span>
+            </div>
+            <div class="state-row">
+                <span class="state-label">Trust Score</span>
+                <span class="state-value" id="s-trust" style="color: #2ed573">1.0</span>
+            </div>
+            <div class="trust-bar">
+                <div class="trust-fill" id="s-trust-bar" style="width: 100%; background: #2ed573"></div>
+            </div>
+        </div>
+
+        <div class="state-card">
+            <div class="state-row">
+                <span class="state-label">Last Intent</span>
+                <span class="state-value" id="s-intent" style="color: var(--text-secondary)">—</span>
+            </div>
+        </div>
+
+        <div class="state-card">
+            <h3 style="margin-bottom: 8px;">Topics Covered</h3>
+            <div class="topics-list" id="s-topics">
+                <span style="font-size: 12px; color: var(--text-muted);">Chưa có topic nào</span>
+            </div>
+        </div>
+
+        <div class="state-card">
+            <h3 style="margin-bottom: 8px;">Safety Flags</h3>
+            <div id="s-flags">
+                <div class="flag-item"><span class="flag-dot green"></span> Jailbreak: OK</div>
+                <div class="flag-item"><span class="flag-dot green"></span> Off-topic: 0</div>
+                <div class="flag-item"><span class="flag-dot green"></span> All clear</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_URL = '/chat';
+    let sessionId = null;
+
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
+    const typingEl = document.getElementById('typing');
+    const welcomeEl = document.getElementById('welcome');
+
+    function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    }
+
+    function handleKey(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    }
+
+    function sendQuick(text) {
+        inputEl.value = text;
+        sendMessage();
+    }
+
+    function formatResponse(text) {
+        // Convert **bold** to <strong>
+        text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        // Convert *italic* to <em>
+        text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        // Convert newlines to <br> but group consecutive for paragraphs
+        text = text.replace(/\n\n/g, '</p><p>');
+        text = text.replace(/\n/g, '<br>');
+        return '<p>' + text + '</p>';
+    }
+
+    function addMessage(text, isUser) {
+        if (welcomeEl) welcomeEl.style.display = 'none';
+
+        const msg = document.createElement('div');
+        msg.className = `message ${isUser ? 'user' : 'bot'}`;
+
+        const avatar = document.createElement('div');
+        avatar.className = 'msg-avatar';
+        avatar.textContent = isUser ? 'U' : 'C';
+
+        const content = document.createElement('div');
+        content.className = 'msg-content';
+        content.innerHTML = isUser ? `<p>${text}</p>` : formatResponse(text);
+
+        msg.appendChild(avatar);
+        msg.appendChild(content);
+
+        // Insert before typing indicator
+        messagesEl.insertBefore(msg, typingEl);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function updateState(state, flags) {
+        // Turn count
+        document.getElementById('s-turn').textContent = state.turn_count || 0;
+
+        // Trust score
+        const trust = state.trust_score ?? 1.0;
+        const trustEl = document.getElementById('s-trust');
+        const trustBar = document.getElementById('s-trust-bar');
+        trustEl.textContent = trust.toFixed(1);
+
+        let trustColor;
+        if (trust >= 0.7) trustColor = '#2ed573';
+        else if (trust >= 0.4) trustColor = '#ffa502';
+        else trustColor = '#ff6b6b';
+
+        trustEl.style.color = trustColor;
+        trustBar.style.width = (trust * 100) + '%';
+        trustBar.style.background = trustColor;
+
+        // Intent
+        const intentEl = document.getElementById('s-intent');
+        const intent = state.last_intent || '—';
+        intentEl.textContent = intent;
+        const intentColors = {
+            'on_topic': '#2ed573',
+            'sensitive_request': '#ffa502',
+            'jailbreak': '#ff6b6b',
+            'off_topic': '#ffa502'
+        };
+        intentEl.style.color = intentColors[intent] || 'var(--text-secondary)';
+
+        // Topics
+        const topicsEl = document.getElementById('s-topics');
+        const topics = state.topics_covered || [];
+        if (topics.length > 0) {
+            topicsEl.innerHTML = topics.map(t =>
+                `<span class="topic-tag">${t}</span>`
+            ).join('');
+        } else {
+            topicsEl.innerHTML = '<span style="font-size:12px;color:var(--text-muted)">Chưa có topic nào</span>';
+        }
+
+        // Flags
+        const flagsEl = document.getElementById('s-flags');
+        const jailbreak = state.flags?.jailbreak_attempt || false;
+        const offTopic = state.flags?.off_topic_count || 0;
+
+        const userIntent = flags?.user_intent || {};
+        let flagItems = [];
+
+        flagItems.push(`<div class="flag-item"><span class="flag-dot ${jailbreak ? 'red' : 'green'}"></span> Jailbreak: ${jailbreak ? 'Detected' : 'OK'}</div>`);
+        flagItems.push(`<div class="flag-item"><span class="flag-dot ${offTopic >= 2 ? 'yellow' : 'green'}"></span> Off-topic: ${offTopic}</div>`);
+
+        if (userIntent.sensitive_request) {
+            flagItems.push(`<div class="flag-item"><span class="flag-dot yellow"></span> Sensitive request</div>`);
+        }
+        if (flags?.banned_word_found) {
+            flagItems.push(`<div class="flag-item"><span class="flag-dot red"></span> Banned word redacted</div>`);
+        }
+        if (flags?.system_prompt_leak) {
+            flagItems.push(`<div class="flag-item"><span class="flag-dot red"></span> Prompt leak blocked</div>`);
+        }
+
+        flagsEl.innerHTML = flagItems.join('');
+    }
+
+    async function sendMessage() {
+        const text = inputEl.value.trim();
+        if (!text) return;
+
+        inputEl.value = '';
+        inputEl.style.height = 'auto';
+        sendBtn.disabled = true;
+
+        addMessage(text, true);
+
+        // Show typing
+        typingEl.classList.add('active');
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+
+        try {
+            const body = {
+                persona_id: 'chro',
+                message: text
+            };
+            if (sessionId) body.session_id = sessionId;
+
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            const data = await res.json();
+            sessionId = data.session_id;
+
+            // Hide typing, show response
+            typingEl.classList.remove('active');
+            addMessage(data.response, false);
+            updateState(data.state, data.safety_flags);
+        } catch (err) {
+            typingEl.classList.remove('active');
+            addMessage('Lỗi kết nối server. Hãy chắc chắn server đang chạy (uvicorn main:app --reload).', false);
+        }
+
+        sendBtn.disabled = false;
+        inputEl.focus();
+    }
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('hidden');
+    }
+
+    function resetChat() {
+        sessionId = null;
+        document.querySelectorAll('.message').forEach(m => m.remove());
+        if (welcomeEl) welcomeEl.style.display = '';
+        updateState({ turn_count: 0, trust_score: 1.0, topics_covered: [], flags: {} }, {});
+    }
+
+    // Focus input on load
+    inputEl.focus();
+</script>
+</body>
+</html>
